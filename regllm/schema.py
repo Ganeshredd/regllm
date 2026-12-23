@@ -158,6 +158,12 @@ class Provision:
             raise SchemaError(
                 f"provision {self.provision_id!r}: translation must be true, false or null"
             )
+        for name in ("text", "text_ref", "retrieved_at"):
+            value = getattr(self, name)
+            if value is not None and not isinstance(value, str):
+                raise SchemaError(
+                    f"provision {self.provision_id!r}: {name} must be a string or null"
+                )
         if not (self.text and self.text.strip()) and not (self.text_ref and self.text_ref.strip()):
             raise SchemaError(f"provision {self.provision_id!r} needs either text or text_ref")
 

@@ -232,8 +232,11 @@ class Record:
             isinstance(self.difficulty, int) and 1 <= self.difficulty <= 5
         ):
             raise SchemaError(f"{where}: difficulty must be an integer from 1 to 5")
-        if self.schema_version != SCHEMA_VERSION:
-            raise SchemaError(f"{where}: unsupported schema_version {self.schema_version}")
+        if type(self.schema_version) is not int or self.schema_version != SCHEMA_VERSION:
+            raise SchemaError(
+                f"{where}: schema_version must be the integer {SCHEMA_VERSION}, "
+                f"got {self.schema_version!r}"
+            )
 
     @property
     def prompt(self) -> str:

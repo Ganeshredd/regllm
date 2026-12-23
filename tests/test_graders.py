@@ -1,4 +1,6 @@
-from regllm.graders import WEIGHTS, grade
+import pytest
+
+from regllm.graders import WEIGHTS, citation_score, grade, verdict_score
 from regllm.schema import Record
 
 
@@ -43,3 +45,51 @@ def test_qa_without_citation_scores_below_with_citation():
 
 def test_empty_answer_scores_zero():
     assert grade(_rec("qa", "17 CFR 240.10b-5 requires disclosure"), "").score == 0.0
+
+
+@pytest.mark.parametrize(
+    ("reference", "answer", "expected"),
+    [
+        ("Yes. The rule applies.", "**Yes** the rule applies.", 1.0),
+        ("Yes. The rule applies.", "  yes, the rule applies.", 1.0),
+        ("No. The rule does not apply.", "Nope", 0.0),
+        ("No. The rule does not apply.", "Not really", 0.0),
+        ("No. The rule does not apply.", "Noted.", 0.0),
+        ("Yes. The rule applies.", "17 CFR 240.10b-5 states the rule.", 0.0),
+    ],
+)
+def test_verdict_score_parsing(reference, answer, expected):
+    r = _rec("compliance_check", reference)
+    assert verdict_score(r, answer) == expected
+
+
+@pytest.mark.parametrize(
+    ("task", "reference"),
+    [
+        ("qa", "Yes. The rule applies."),
+        ("compliance_check", "The rule applies."),
+    ],
+)
+def test_verdict_score_not_applicable(task, reference):
+    r = _rec(task, reference)
+    assert verdict_score(r, "Yes. The rule applies.") is None
+
+
+@pytest.mark.parametrize(
+    ("citations", "answer", "expected"),
+    [
+        (("17 CFR 240.10b-5", "17 CFR 240.12b-2"), "17 CFR 240.10b-5", 0.5),
+        (("17 CFR 240.10b-5",), "17  CFR\n240.10b-5", 1.0),
+        (("17 CFR 240.10b-5",), "17 cfr 240.10B-5", 1.0),
+        ((), "17 CFR 240.10b-5", 0.0),
+    ],
+)
+def test_citation_score_edge_cases(citations, answer, expected):
+    r = _rec("qa", "The rule applies.", citations=citations)
+    assert citation_score(r, answer) == expected
+
+
+@pytest.mark.xfail(strict=True, reason="Citation prefix matching bug; see #2")
+def test_citation_score_does_not_match_longer_provision():
+    r = _rec("qa", "The rule applies.", citations=("12 CFR 1005.2",))
+    assert citation_score(r, "See 12 CFR 1005.20 for details.") == 0.0

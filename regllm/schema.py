@@ -173,6 +173,19 @@ class Provision:
                 raise SchemaError(
                     f"provision {self.provision_id!r}: {name} must be a string or null"
                 )
+        if self.retrieved_at is not None:
+            value = self.retrieved_at
+            try:
+                if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value[:10]) or (
+                    len(value) > 10 and value[10] not in "T "
+                ):
+                    raise ValueError
+                date.fromisoformat(value[:10])
+            except ValueError as exc:
+                raise SchemaError(
+                    f"provision {self.provision_id!r}: retrieved_at must be an ISO 8601 "
+                    f"date such as 2026-12-20; got {value!r}"
+                ) from exc
         if not (self.text and self.text.strip()) and not (self.text_ref and self.text_ref.strip()):
             raise SchemaError(f"provision {self.provision_id!r} needs either text or text_ref")
 

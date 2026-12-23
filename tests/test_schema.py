@@ -132,6 +132,23 @@ def test_llm_generator_name_accepted(provision):
     make_record(provision, generator="llm:some-model").validate()
 
 
+@pytest.mark.parametrize(
+    "value",
+    ["yesterday", "2026-13-45", "2026-02-30", "20/12/2026", "2026-12-20x", "20261220", ""],
+)
+def test_provision_rejects_invalid_retrieved_at(value):
+    with pytest.raises(SchemaError, match="retrieved_at must be an ISO 8601 date"):
+        make_provision(retrieved_at=value).validate()
+
+
+@pytest.mark.parametrize(
+    "value",
+    [None, "2024-02-29", "2026-12-20", "2026-12-20T10:00:00Z", "2026-12-20 10:00:00"],
+)
+def test_provision_accepts_retrieved_at(value):
+    make_provision(retrieved_at=value).validate()
+
+
 def test_provision_needs_text_or_ref():
     with pytest.raises(SchemaError, match="text or text_ref"):
         make_provision(text=None).validate()

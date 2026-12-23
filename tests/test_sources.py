@@ -165,6 +165,10 @@ def test_yaml_retrieved_at_date_is_preserved(tmp_path):
     (tmp_path / "a.md").write_text(text)
     (prov,) = LocalTextAdapter(tmp_path).provisions()
     assert prov.retrieved_at == "2026-12-20"
+    out = tmp_path / "out"
+    assert main(["build", str(tmp_path), "-o", str(out)]) == 0
+    row = json.loads((out / "provisions.jsonl").read_text().splitlines()[0])
+    assert row["retrieved_at"] == "2026-12-20"
 
 
 def test_missing_directory(tmp_path):

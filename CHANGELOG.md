@@ -13,6 +13,8 @@ All notable changes to this project are recorded here.
 
 ### Fixed
 
+- A provision's `retrieved_at` must start with a valid ISO 8601 date (optionally followed by a time); values such as "yesterday" or "2026-13-45" are rejected (#159).
+
 - A provision whose jurisdiction or language code ends in a newline ("US\n") is rejected instead of being stored with the newline (#137).
 - eCFR `--select` rejects a key given twice (part=240,part=241) and a title outside 1 to 50, instead of keeping the last value or failing later at the server (#163).
 - `--closed-book` now applies to scenario records from the optional model step too; before, they always included the provision text (#141).

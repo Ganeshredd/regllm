@@ -70,6 +70,10 @@ def test_record_requires_provenance_for_each_citation(provision):
         ("generator", "gpt"),
         ("generator", "llm:"),
         ("difficulty", 9),
+        ("schema_version", True),
+        ("schema_version", 1.0),
+        ("schema_version", "1"),
+        ("schema_version", 2),
         ("reference", "  "),
         ("citations", "17 CFR 240.10b-5"),
         ("messages", [{"role": "assistant", "content": "hi"}]),
@@ -78,6 +82,19 @@ def test_record_requires_provenance_for_each_citation(provision):
 def test_record_rejects_bad_fields(provision, field, value):
     with pytest.raises(SchemaError):
         make_record(provision, **{field: value}).validate()
+
+
+@pytest.mark.parametrize("value", [True, 1.0, "1", None, 2])
+def test_record_rejects_invalid_schema_version_from_dict(provision, value):
+    data = make_record(provision).to_dict() | {"schema_version": value}
+    with pytest.raises(SchemaError) as excinfo:
+        Record.from_dict(data)
+    assert f"schema_version must be the integer 1, got {value!r}" in str(excinfo.value)
+
+
+def test_record_accepts_integer_schema_version_from_dict(provision):
+    data = make_record(provision).to_dict() | {"schema_version": 1}
+    assert Record.from_dict(data).schema_version == 1
 
 
 @pytest.mark.parametrize("content", [123, None])

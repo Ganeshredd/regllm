@@ -7,7 +7,9 @@ All notable changes to this project are recorded here.
 ### Added
 
 - Compliance checks accept explicit verdict labels in metadata; local and exported graders support multi-label decisions and the verdict gate (#80).
-
+- Local provision files (Markdown front matter, JSON and JSONL) can set an optional ISO 8601 `timestamp` on a provision, stored in `provisions.jsonl` and validated with the same extended rule as `--split-at` (unquoted YAML dates load as text, as for `retrieved_at`). `regllm build` copies it into `metadata["timestamp"]` on every record generated from that provision, so `--split-by time` works on a folder of dated local files; a record citing several provisions gets the latest date only when every cited provision has one, and the key is left unset when any cited provision has no date or the dates mix timezone-aware and naive values. An existing `metadata["timestamp"]` is never overwritten. No built-in source fills a provision's `timestamp` today; local provision files can set it (#196).
+- `regllm export --to pydantic-evals` writes the eval split as a Pydantic Evals `Dataset` file and `RegllmScore`, an `Evaluator` that scores exactly like `regllm.graders.grade`, so a Pydantic AI agent can be scored with `dataset.evaluate(...)` (#175).
+- `regllm build --split-by time|group:<field>` assigns train/eval splits in `metadata["timestamp"]` order (with `--split-at DATE` or an `--eval-fraction` quantile that never splits equal timestamps, warning when tied timestamps push the eval share far from the requested fraction) or keeps every record sharing a `metadata[<field>]` value in the same split. `time` and custom `group:` fields apply only to records that already carry that metadata key (no built-in source fills a provision's `timestamp` today; built-in group keys are `instrument` and `template`), and unlike the default `citation` split they do not keep the per-provision guarantee: the same provision can appear in both train and eval. Timestamps use the same extended ISO 8601 forms on Python 3.10 to 3.13, rejecting date-only values with `Z` or an offset and Python 3.11+ forms such as `20240101`; a blank group field and a malformed `--split-at` (checked when `BuildConfig` is created, before generation) fail clearly, as do missing or malformed timestamps and group fields, empty splits and a single group; the default citation split is unchanged (#81).
 - The README quickstart includes the uv install and `git clone` steps, and explains why the sample answers score 0.497 (#171).
 - Compliance-check grading can score a wrong Yes/No verdict as 0 with `--verdict-gate` (#174).
 - The README documents the `regllm build` options `--templates`, `--closed-book`, `--eval-fraction` and `--max-items`, and that the train/eval split is per provision (#158).
@@ -15,6 +17,13 @@ All notable changes to this project are recorded here.
 
 ### Fixed
 
+- A file named directly with `--path` must have one of the source's accepted suffixes, as files in a `--path` folder already must. `--source mas` and `--source fca` therefore refuse a PDF (with the conversion help) or other unsupported file instead of reading it as text (#199).
+- The README written by the TRL exports loads only the files that `--split` wrote, so the snippet no longer points at a missing `eval.jsonl` or `train.jsonl` (#202).
+- `regllm export` refuses an output folder that is the folder holding the records, instead of writing there and suggesting the records be deleted (#203).
+- The sentence splitter no longer breaks after "U.S.C." and "C.F.R." in citations such as "15 U.S.C. Section 78o" (#181).
+- The `fetch` and `build` help now lists the `lexcore` source, and the help test asserts every source in the registry appears in the help (#183).
+- `RecordIndex.resolve` finds the record when the prompt is a single user message object, not only a list of messages (#187).
+- `--source uk-legislation --url` accepts upper-case hosts and explicit default ports (`:443`, `:80`), while still rejecting other hosts and ports (#188).
 - A `text:` key in Markdown front matter is used when the body is empty, and is an error when a body is also given, instead of being silently dropped (#186).
 - A provision whose jurisdiction or language code ends in a newline ("US\n") is rejected instead of being stored with the newline (#137).
 - eCFR `--select` rejects a key given twice (part=240,part=241) and a title outside 1 to 50, instead of keeping the last value or failing later at the server (#163).

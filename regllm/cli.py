@@ -62,6 +62,9 @@ sources (--source NAME), with their redistribution position (docs/legal-position
                   title (金融商品取引法); optional --articles 24,27-2.
   jp-fsa          ships. FSA notices/guidelines from --path files you saved.
   jp-jlt          user-files. Japanese Law Translation (unofficial) from --path.
+ lexcore pinned corpus
+  lexcore         lexcore's verbatim corpus from --path (a checkout or its corpus/
+                  folder); local files only. ships or user-files per licence.
  United Arab Emirates (Arabic prevails; English recorded as a translation)
   uae-federal     user-files; federal laws from --path. --law-text-ships marks the
                   law's own words 'ships' and strips portal headings and notes
@@ -280,8 +283,30 @@ def _parser() -> argparse.ArgumentParser:
     b.add_argument(
         "--eval-fraction",
         type=float,
-        default=0.2,
-        help="share of provisions held out as eval (default: 0.2)",
+        default=None,
+        help="share of provisions held out as eval (default: 0.2); with --split-by time, "
+        "the share of records after the time cut-off; with --split-by group:<field>, "
+        "the share of groups held out; cannot be combined with --split-at",
+    )
+    b.add_argument(
+        "--split-by",
+        default="citation",
+        metavar="MODE",
+        help="how train/eval splits are assigned: citation (default; stable hash per "
+        "provision), time (ordered by metadata['timestamp']; records inherit it from the "
+        "timestamp of the provisions they cite: no built-in source fills a provision's "
+        "timestamp today, local provision files can set it) or "
+        "group:<metadata field> (records sharing that value stay in the same split; the "
+        "field must already be in metadata; built-in keys are instrument and template). "
+        "time and group splits work per record, so the same provision can appear in both "
+        "train and eval",
+    )
+    b.add_argument(
+        "--split-at",
+        default=None,
+        metavar="DATE",
+        help="with --split-by time: ISO 8601 date or datetime; records before it are train "
+        "and records at or after it are eval",
     )
     b.add_argument(
         "--max-items",
@@ -373,7 +398,7 @@ def _check_out_dir(path: Path) -> None:
 
 
 def _cmd_build(args: argparse.Namespace) -> int:
-    if not 0 <= args.eval_fraction < 1:
+    if args.eval_fraction is not None and not 0 <= args.eval_fraction < 1:
         raise ValueError(
             f"--eval-fraction must be at least 0 and less than 1, got {args.eval_fraction}"
         )
@@ -386,6 +411,8 @@ def _cmd_build(args: argparse.Namespace) -> int:
             max_items_per_template=args.max_items,
         ),
         eval_fraction=args.eval_fraction,
+        split_by=args.split_by,
+        split_at=args.split_at,
         llm_model=args.llm_model,
         llm_max_failures=args.llm_max_failures,
     )
@@ -524,7 +551,16 @@ def _load_records(path: Path) -> list[Record]:
 
 def _cmd_export(args: argparse.Namespace) -> int:
     _check_out_dir(args.out)
+
+    if args.out.resolve() == _records_path(args.records).resolve().parent:
+        raise RegllmError(
+            f"-o {args.out} is the folder that holds the records file; "
+            "export into a separate folder, "
+            f"for example -o {args.out / 'export' / args.to}"
+        )
+
     records = _load_records(args.records)
+
     _warn_position(
         [r for r in records if args.split == "all" or r.split == args.split], "exporting"
     )

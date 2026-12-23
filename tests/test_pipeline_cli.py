@@ -362,3 +362,37 @@ def test_cli_fetch_does_not_parse_the_earlier_file(tmp_path, capsys):
 
     assert main(["fetch", *args]) == 1
     assert "(1 provision from an earlier fetch)" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("use_alias", [True, False])
+@pytest.mark.parametrize("use_directory", [True, False])
+def test_cli_export_rejects_records_directory(
+    examples_dir, tmp_path, capsys, use_directory, use_alias
+):
+    out = tmp_path / "build"
+    assert main(["build", str(examples_dir), "-o", str(out)]) == 0
+
+    records = out if use_directory else out / "records.jsonl"
+    destination = out / ".." / out.name if use_alias else out
+
+    original_files = {path.name: path.read_bytes() for path in out.iterdir()}
+    capsys.readouterr()
+
+    assert main(["export", str(records), "--to", "trl-sft", "-o", str(destination)]) == 1
+
+    assert "folder that holds the records file" in capsys.readouterr().err
+    assert not (out / "train.jsonl").exists()
+    assert {path.name: path.read_bytes() for path in out.iterdir()} == original_files
+
+
+@pytest.mark.parametrize("use_subdirectory", [True, False])
+def test_cli_export_allows_separate_directory(examples_dir, tmp_path, use_subdirectory):
+    built = tmp_path / "build"
+    assert main(["build", str(examples_dir), "-o", str(built)]) == 0
+
+    out = built / "export" if use_subdirectory else tmp_path / "export"
+
+    assert main(["export", str(built), "--to", "trl-sft", "-o", str(out)]) == 0
+    assert (out / "train.jsonl").is_file()
+    assert (built / "records.jsonl").is_file()
+    assert (built / "provisions.jsonl").is_file()

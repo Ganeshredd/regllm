@@ -120,6 +120,13 @@ job = client.fine_tuning.jobs.create(
 
 
 def rft_row(record) -> dict:
+    verdict = verdict_fields(record)
+    context = (
+        f"Allowed labels: {', '.join(verdict['labels'])}\n"
+        f"Expected label: {verdict['expected_label']}\n"
+        if verdict
+        else ""
+    )
     return {
         "messages": prompt_messages(record),
         "reference": record.reference,
@@ -129,7 +136,8 @@ def rft_row(record) -> dict:
         "provenance": dict(record.provenance),
         "labels": [],
         "expected_label": "",
-        **verdict_fields(record),
+        **verdict,
+        "verdict_context": context,
     }
 
 
@@ -149,7 +157,7 @@ def score_model_grader(model: str = RUBRIC_GRADER_MODEL, verdict_gate: bool = Fa
                 "role": "user",
                 "content": (
                     "Task type: {{ item.task }}\nCitations: {{ item.citations }}\n"
-                    "Allowed labels: {{ item.labels }}\nExpected label: {{ item.expected_label }}\n\n"
+                    "{{ item.verdict_context }}\n"
                     "Reference answer:\n{{ item.reference }}\n\n"
                     "Answer to grade:\n{{ sample.output_text }}"
                 ),

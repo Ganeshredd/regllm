@@ -13,7 +13,9 @@ from regllm.cli import main
 from regllm.errors import SourceError
 from regllm.sources import FcaHandbookAdapter, MasAdapter, SourceOptions, create_adapter
 from regllm.sources._util import user_files
+from regllm.sources.documents import PDF_HELP
 from regllm.sources.http import HttpResponse
+from regllm.sources.registry import SOURCES
 from tests.fakes import FakeFetch, client
 
 FCA_TEXT = """\
@@ -218,10 +220,45 @@ def test_cli_source_needs_its_options(tmp_path, capsys):
     assert "--source" in capsys.readouterr().err
 
 
-def test_cli_help_documents_sources(capsys):
+@pytest.mark.parametrize("command", ["fetch", "build"])
+def test_cli_help_documents_sources(capsys, command):
     with pytest.raises(SystemExit):
-        main(["fetch", "--help"])
+        main([command, "--help"])
     out = capsys.readouterr().out
-    for name in ("ecfr", "eurlex", "uk-legislation", "fca", "sg-statutes", "mas"):
+    for name in SOURCES:
         assert name in out
     assert "03:00 and 07:00 Singapore Time" in out
+
+
+@pytest.mark.parametrize("adapter", [MasAdapter, FcaHandbookAdapter])
+@pytest.mark.parametrize("suffix", [".pdf", ".PDF", ".docx", ".DOCX"])
+def test_direct_unsupported_user_file_is_rejected(adapter, suffix, tmp_path):
+    path = tmp_path / ("notice" + suffix)
+    if suffix.lower() == ".pdf":
+        path.write_bytes(b"%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\n%%EOF\n")
+    else:
+        path.write_text(MAS_TEXT if adapter is MasAdapter else FCA_TEXT, encoding="utf-8")
+    with pytest.raises(SourceError) as exc:
+        list(adapter(path).provisions())
+    message = str(exc.value)
+    assert str(path) in message
+    for accepted in (".txt", ".md", ".markdown", ".html", ".htm"):
+        assert accepted in message
+    if suffix.lower() == ".pdf":
+        assert "PDF" in message
+        assert PDF_HELP in message
+
+
+@pytest.mark.parametrize(
+    "name,suffixes",
+    [
+        ("notice.TXT", (".txt",)),
+        ("rule.XML", (".xml",)),
+        ("record.JSON", (".json",)),
+        ("act.XHTML", (".xhtml", ".html", ".xml")),
+        ("README.md", (".md",)),
+    ],
+)
+def test_supported_single_file_keeps_caller_suffixes(name, suffixes, tmp_path):
+    path = write(tmp_path, name, "synthetic")
+    assert user_files(path, suffixes) == [path]

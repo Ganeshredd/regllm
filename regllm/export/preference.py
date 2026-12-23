@@ -61,6 +61,11 @@ def _wrong_label(record: Record) -> str | None:
     alternative = next((label for label in labels if label != expected), None)
     if not match or match.group(1).lower() != expected or alternative is None:
         return None
+    original = match.group(1)
+    if original.isupper():
+        alternative = alternative.upper()
+    elif original.istitle():
+        alternative = alternative.capitalize()
     start, end = match.span(1)
     return record.reference[:start] + alternative + record.reference[end:]
 

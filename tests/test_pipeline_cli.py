@@ -73,6 +73,46 @@ def test_cli_build_validate_stats(examples_dir, tmp_path, capsys):
     assert stats["by_jurisdiction"] == {"US": stats["records"]}
 
 
+@pytest.mark.parametrize("use_directory", [False, True])
+def test_cli_validate_explicit_provisions_file_or_folder(
+    examples_dir, tmp_path, capsys, use_directory
+):
+    out = tmp_path / "out"
+    assert main(["build", str(examples_dir), "-o", str(out)]) == 0
+    capsys.readouterr()
+    provisions = out if use_directory else out / "provisions.jsonl"
+    assert main(["validate", str(out), "--provisions", str(provisions)]) == 0
+    assert "with provisions" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("use_directory", [False, True])
+@pytest.mark.parametrize("empty", [False, True])
+def test_cli_validate_explicit_provisions_missing_or_empty(
+    examples_dir, tmp_path, capsys, use_directory, empty
+):
+    out = tmp_path / "out"
+    assert main(["build", str(examples_dir), "-o", str(out)]) == 0
+    capsys.readouterr()
+    folder = tmp_path / "other"
+    folder.mkdir()
+    path = folder / "provisions.jsonl"
+    if empty:
+        path.write_text("")
+    provisions = folder if use_directory else path
+    assert main(["validate", str(out), "--provisions", str(provisions)]) == 1
+    message = "no provisions read from" if empty else "provisions file not found:"
+    assert capsys.readouterr().err.strip() == f"regllm: error: {message} {path}"
+
+
+def test_cli_validate_without_implicit_provisions(examples_dir, tmp_path, capsys):
+    out = tmp_path / "out"
+    assert main(["build", str(examples_dir), "-o", str(out)]) == 0
+    capsys.readouterr()
+    (out / "provisions.jsonl").unlink()
+    assert main(["validate", str(out)]) == 0
+    assert "without provisions (citations unverified)" in capsys.readouterr().out
+
+
 def test_cli_validate_flags_bad_record(examples_dir, tmp_path, capsys):
     out = tmp_path / "out"
     main(["build", str(examples_dir), "-o", str(out)])

@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterator, Mapping
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -80,17 +81,20 @@ class LocalTextAdapter:
         self, data: dict[str, Any], path: Path, referenced: set[Path] | None = None
     ) -> Provision:
         merged = {**self.defaults, **data}
-        if merged.get("retrieved_at") is not None:
+        # YAML front matter can parse a retrieval date into a date/datetime.
+        if isinstance(merged.get("retrieved_at"), date):
             merged["retrieved_at"] = str(merged["retrieved_at"])
-        if not merged.get("text") and merged.get("text_ref"):
-            target = self._resolve_ref(merged["text_ref"], path)
-            merged["text"] = target.read_text(encoding="utf-8").strip()
-            if referenced is not None:
-                referenced.add(target)
         try:
-            return Provision.from_dict(merged)
+            provision = Provision.from_dict(merged)
         except SchemaError as exc:
             raise SourceError(f"{path}: {exc}") from exc
+        # Validate field types before resolving a path or replacing missing text.
+        if not provision.text and provision.text_ref:
+            target = self._resolve_ref(provision.text_ref, path)
+            provision.text = target.read_text(encoding="utf-8").strip()
+            if referenced is not None:
+                referenced.add(target)
+        return provision
 
     def _resolve_ref(self, ref: str, path: Path) -> Path:
         target = (path.parent / ref).resolve()

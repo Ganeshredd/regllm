@@ -22,6 +22,7 @@ All notable changes to this project are recorded here.
 - regllm build rejects `--max-items` below 1 and an empty `--templates` list instead of silently dropping records or blaming the source text (#6).
 
 ### Added
+- Tests for verdict parsing and citation scoring edge cases, including Markdown, word boundaries, partial citation recall and whitespace/case normalisation (#108).
 - Installed packages can add sources through the `regllm.sources` entry-point group; `--help` lists them with their package name (#79).
 - Tests for every id and answer key that regllm eval accepts; docs/integrations.md lists record_id too (#25).
 - Four offline demo walkthroughs in `docs/demos`, with expected output; `scripts/demo.sh` runs demos 1 to 3 in CI and `tests/test_demos.py` covers demo 4.

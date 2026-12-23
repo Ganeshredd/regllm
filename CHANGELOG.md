@@ -6,6 +6,7 @@ All notable changes to this project are recorded here.
 
 ### Fixed
 
+- Records must give `schema_version` as the integer 1: `true`, `1.0` and `"1"` are rejected, and the error shows the value as written (#107).
 - Record schema versions must be the supported integer; booleans, floats and strings now receive an unambiguous validation error (#107).
 - examples/try/README.md gives the right number of eval records, and a test keeps it in step (#26).
 - regllm export warns when the output folder still holds files from an earlier export, so a stale eval file is not uploaded by mistake (#18).

@@ -6,6 +6,7 @@ All notable changes to this project are recorded here.
 
 ### Fixed
 
+- Provision files with non-string `text`, `text_ref` or `retrieved_at` values report a schema error naming the source file instead of a traceback or silently coercing the value (#104).
 - Records must give `schema_version` as the integer 1: `true`, `1.0` and `"1"` are rejected, and the error shows the value as written (#107).
 - regllm build, export and fetch report an output path that is a file in one line instead of a traceback, before any work is done; other file errors, such as a missing permission, are one line too (#105).
 - Sentence splitting no longer treats the end of words such as "parts." and "charts." as the abbreviation "arts.", so the next sentence is split off correctly (#102).

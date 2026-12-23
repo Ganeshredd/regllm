@@ -6,6 +6,7 @@ All notable changes to this project are recorded here.
 
 ### Fixed
 
+- Record schema versions must be the supported integer; booleans, floats and strings now receive an unambiguous validation error (#107).
 - examples/try/README.md gives the right number of eval records, and a test keeps it in step (#26).
 - regllm export warns when the output folder still holds files from an earlier export, so a stale eval file is not uploaded by mistake (#18).
 - Missing-field errors for provision files and records list the field names instead of a Python message (#22).

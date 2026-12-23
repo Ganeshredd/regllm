@@ -123,6 +123,23 @@ def test_provision_needs_text_or_ref():
     make_provision(text=None, text_ref="body.txt").validate()
 
 
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("text", 123),
+        ("text", False),
+        ("text", ["paragraph"]),
+        ("text_ref", 5),
+        ("text_ref", []),
+        ("text_ref", ["body.txt"]),
+        ("retrieved_at", [1]),
+    ],
+)
+def test_provision_rejects_non_string_optional_fields(field, value):
+    with pytest.raises(SchemaError, match=rf"{field} must be a string or null"):
+        make_provision(**{field: value}).validate()
+
+
 def test_provision_rejects_bad_jurisdiction():
     with pytest.raises(SchemaError, match="jurisdiction"):
         make_provision(jurisdiction="us").validate()

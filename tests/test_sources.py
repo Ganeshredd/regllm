@@ -2,8 +2,10 @@ import json
 
 import pytest
 
+from regllm.cli import main
 from regllm.errors import SourceError
 from regllm.sources import LocalTextAdapter, SourceAdapter
+from tests.conftest import make_provision
 
 FRONT = """---
 jurisdiction: US
@@ -124,6 +126,45 @@ def test_text_ref_cannot_escape_root(tmp_path):
     (root / "p.json").write_text(json.dumps(row))
     with pytest.raises(SourceError, match="outside"):
         list(LocalTextAdapter(root).provisions())
+
+
+@pytest.mark.parametrize(
+    "field,overrides",
+    [
+        ("text", {"text": 123}),
+        ("text", {"text": ["paragraph"]}),
+        ("text", {"text": 0, "text_ref": "body.txt"}),
+        ("text_ref", {"text": None, "text_ref": 5}),
+        ("text_ref", {"text_ref": []}),
+        ("text_ref", {"text": None, "text_ref": ["body.txt"]}),
+        ("retrieved_at", {"retrieved_at": [1]}),
+    ],
+)
+def test_invalid_optional_fields_name_source_file(tmp_path, capsys, field, overrides):
+    corpus = tmp_path / "corpus"
+    corpus.mkdir()
+    path = corpus / "bad.jsonl"
+    path.write_text(json.dumps(make_provision(**overrides).to_dict()) + "\n")
+    if overrides.get("text_ref") == "body.txt":
+        (corpus / "body.txt").write_text("A firm must report.")
+    with pytest.raises(SourceError, match=rf"bad\.jsonl: .*{field}"):
+        list(LocalTextAdapter(corpus).provisions())
+
+    assert main(["build", str(corpus), "-o", str(tmp_path / "out")]) == 1
+    error = capsys.readouterr().err.splitlines()
+    assert len(error) == 1
+    assert error[0].startswith(f"regllm: error: {path}:")
+    assert field in error[0]
+
+
+def test_yaml_retrieved_at_date_is_preserved(tmp_path):
+    text = FRONT.format(pid="X 1", body="A firm shall file.")
+    text = text.replace(
+        "source_licence: Public domain", "source_licence: Public domain\nretrieved_at: 2026-12-20"
+    )
+    (tmp_path / "a.md").write_text(text)
+    (prov,) = LocalTextAdapter(tmp_path).provisions()
+    assert prov.retrieved_at == "2026-12-20"
 
 
 def test_missing_directory(tmp_path):

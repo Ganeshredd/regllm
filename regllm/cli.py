@@ -15,7 +15,7 @@ from regllm.errors import EmptyOutputError, RegllmError
 from regllm.evaluate import evaluate
 from regllm.export import ALIASES, TARGETS, export
 from regllm.generate.templates import ALL_TEMPLATES, TemplateConfig
-from regllm.pipeline import RECORDS_FILE, BuildConfig, build
+from regllm.pipeline import PROVISIONS_FILE, RECORDS_FILE, BuildConfig, build
 from regllm.schema import (
     POSITION_WARNING,
     Record,
@@ -297,7 +297,8 @@ def _parser() -> argparse.ArgumentParser:
         "--provisions",
         type=Path,
         default=None,
-        help="provisions JSONL to verify citations and provenance against "
+        help="provisions JSONL file or build output directory to verify citations "
+        "and provenance against "
         "(default: provisions.jsonl next to the records file, if present)",
     )
 
@@ -402,10 +403,15 @@ def _cmd_validate(args: argparse.Namespace) -> int:
     records = read_records(path)
     if not records:
         raise EmptyOutputError(f"{path} contains no records")
-    prov_path = args.provisions or path.parent / "provisions.jsonl"
+    prov_path = args.provisions or path.parent / PROVISIONS_FILE
+    if args.provisions:
+        if prov_path.is_dir():
+            prov_path = prov_path / PROVISIONS_FILE
+        if not prov_path.is_file():
+            raise RegllmError(f"provisions file not found: {prov_path}")
     provisions = read_provisions(prov_path) if prov_path.is_file() else []
     if args.provisions and not provisions:
-        raise RegllmError(f"no provisions read from {args.provisions}")
+        raise RegllmError(f"no provisions read from {prov_path}")
     report = run_checks(records, provisions)
     for record, fails in report.failed:
         for f in fails:

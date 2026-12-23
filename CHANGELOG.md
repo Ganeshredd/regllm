@@ -6,6 +6,8 @@ All notable changes to this project are recorded here.
 
 ### Added
 
+- Compliance checks accept explicit verdict labels in metadata; local and exported graders support multi-label decisions and the verdict gate (#80).
+
 - The README quickstart includes the uv install and `git clone` steps, and explains why the sample answers score 0.497 (#171).
 - Compliance-check grading can score a wrong Yes/No verdict as 0 with `--verdict-gate` (#174).
 - The README documents the `regllm build` options `--templates`, `--closed-book`, `--eval-fraction` and `--max-items`, and that the train/eval split is per provision (#158).

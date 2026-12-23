@@ -127,3 +127,49 @@ def test_citation_score_does_not_match_longer_provision():
 def test_citation_boundaries(citation, answer, expected):
     record = _rec("qa", f"{citation} requires disclosure.", citations=(citation,))
     assert citation_score(record, answer) == expected
+
+
+@pytest.mark.parametrize(
+    "answer,expected",
+    [
+        ("Escalate.", 1.0),
+        ("ESCALATE: The evidence is incomplete.", 1.0),
+        (" **escalate** now", 1.0),
+        ("escalated.", 0.0),
+        ("approve", 0.0),
+        ("Perhaps escalate", 0.0),
+        ("", 0.0),
+    ],
+)
+def test_explicit_verdict_score(answer, expected):
+    record = _rec("compliance_check", "Yes. The evidence is incomplete.")
+    record.metadata = {
+        "labels": ["approve", "reject", "escalate", "modify"],
+        "expected_label": "escalate",
+    }
+    assert verdict_score(record, answer) == expected
+    if expected == 0:
+        assert grade(record, answer, verdict_gate=True).score == 0
+    else:
+        assert grade(record, answer, verdict_gate=True) == grade(record, answer)
+
+
+@pytest.mark.parametrize("expected,answer", [("approve", "approved."), ("approved", "approve.")])
+def test_prefix_labels_are_not_equivalent(expected, answer):
+    record = _rec("compliance_check", "Approved. 17 CFR 240.10b-5")
+    record.metadata = {"labels": ["approve", "approved"], "expected_label": expected}
+    assert verdict_score(record, answer) == 0.0
+    assert grade(record, answer, verdict_gate=True).score == 0.0
+
+
+def test_explicit_label_wrong_with_supporting_evidence():
+    rest = "17 CFR 240.10b-5 states: the evidence is incomplete."
+    record = _rec("compliance_check", "Escalate. " + rest)
+    record.metadata = {"labels": ["approve", "escalate"], "expected_label": "escalate"}
+    assert grade(record, record.reference).score == 1.0
+    plain = grade(record, "Approve. " + rest)
+    gated = grade(record, "Approve. " + rest, verdict_gate=True)
+    assert plain.score > 0 and gated.score == 0
+    assert (gated.citation, gated.grounding, gated.verdict) == (plain.citation, plain.grounding, 0)
+    record.task = "qa"
+    assert verdict_score(record, "Escalate.") is None

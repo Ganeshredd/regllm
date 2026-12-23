@@ -23,6 +23,7 @@ from regllm.export.base import (
     require_rows,
     split_file_names,
     system_text,
+    verdict_fields,
 )
 from regllm.export.grader_files import (
     BEDROCK_RLVR_HANDLER,
@@ -59,6 +60,7 @@ def rft_row(record) -> dict:
             "reference": record.reference,
             "citations": list(record.citations),
             "task": record.task,
+            **verdict_fields(record),
         },
         "domain": DOMAIN,
         "task_id": record.id,
@@ -223,9 +225,9 @@ reward Lambda as `bedrock-rft`, for Nova RFT).
   content as `[{{"text": ...}}]` blocks. The same schema serves Llama 3.2 / 3.3
   fine-tuning on Bedrock. Nova SFT needs {NOVA_SFT_MIN} to {NOVA_SFT_MAX:,} samples.
 * `dpo_*.jsonl` put the two answers in the last assistant turn as
-  `candidates` labelled `preferred` / `non-preferred`. Pairs come only from
-  Yes/No compliance checks: the rejected answer is the reference with its
-  verdict reversed. Nova DPO runs through SageMaker AI Nova recipes or Nova
+  `candidates` labelled `preferred` / `non-preferred`. Pairs come from
+  compliance checks with a deterministic alternative: the rejected answer is the reference
+  with its verdict reversed (Yes/No) or replaced by another allowed label. Nova DPO runs through SageMaker AI Nova recipes or Nova
   Forge; check which Nova models your account can tune with DPO.
 
 {citation_note()}

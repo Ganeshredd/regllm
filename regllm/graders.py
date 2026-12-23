@@ -87,12 +87,22 @@ def grounding_score(record: Record, answer: str) -> float:
 
 
 def verdict_score(record: Record, answer: str) -> float | None:
-    """For Yes/No compliance checks, 1 if the answer opens with the right verdict.
+    """For compliance checks, 1 if the answer opens with the expected verdict.
 
-    Returns ``None`` for tasks without a Yes/No verdict.
+    Explicit labels take precedence; records without labels keep Yes/No grading.
+    Returns ``None`` for tasks without a verdict.
     """
+    if record.task != "compliance_check":
+        return None
+    labels = record.metadata.get("labels")
+    if labels:
+        given = re.match(r"^\W*(\w+)", answer)
+        expected_label = record.metadata.get("expected_label")
+        return float(
+            bool(given and expected_label in labels and given.group(1).lower() == expected_label)
+        )
     expected = _YES_NO.match(record.reference)
-    if record.task != "compliance_check" or not expected:
+    if not expected:
         return None
     given = _YES_NO.match(answer)
     if not given:

@@ -38,6 +38,8 @@ class RegllmRunRequest(BaseRunRequest):
     task_type: str
     reference: str
     citations: list[str]
+    labels: Optional[list[str]] = None
+    expected_label: Optional[str] = None
 
 
 class RegllmVerifyRequest(RegllmRunRequest, BaseVerifyRequest):
@@ -51,7 +53,7 @@ class RegllmVerifyResponse(BaseVerifyResponse):
     citation: float
     # Recall of the reference answer's content words in the reply.
     grounding: float
-    # 1.0 or 0.0 for Yes/No compliance checks; None for other task types.
+    # 1.0 or 0.0 for compliance checks with a verdict; None for other task types.
     verdict: Optional[float] = None
 
 
@@ -60,7 +62,14 @@ class RegllmVerifier:
         return observe_programmatic_grading(lambda: self._programmatic_score(body))
 
     def _programmatic_score(self, body: RegllmVerifyRequest) -> RegllmVerifyResponse:
-        result = score(body.task_type, body.reference, body.citations, body.response.output_text)
+        result = score(
+            body.task_type,
+            body.reference,
+            body.citations,
+            body.response.output_text,
+            body.labels,
+            body.expected_label,
+        )
         return RegllmVerifyResponse(
             **body.model_dump(),
             reward=result["score"],

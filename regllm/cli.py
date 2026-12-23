@@ -344,7 +344,7 @@ def _parser() -> argparse.ArgumentParser:
     e.add_argument(
         "--verdict-gate",
         action="store_true",
-        help="exported graders score a wrong or missing Yes/No verdict in a compliance check as 0",
+        help="exported graders score a wrong or missing verdict in a compliance check as 0",
     )
 
     ev = sub.add_parser("eval", help="score a model's answers against the records")
@@ -358,7 +358,7 @@ def _parser() -> argparse.ArgumentParser:
     ev.add_argument(
         "--verdict-gate",
         action="store_true",
-        help="score a wrong or missing Yes/No verdict in a compliance check as 0",
+        help="score a wrong or missing verdict in a compliance check as 0",
     )
     return parser
 

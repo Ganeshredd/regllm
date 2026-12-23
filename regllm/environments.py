@@ -147,7 +147,7 @@ def _content_text(content: Any) -> str:
 def score_metrics(record: Record, answer: str) -> dict[str, float]:
     """Score ``answer`` with :func:`regllm.graders.grade` as a flat float dict.
 
-    ``score`` is the reward. ``verdict`` is ``1.0`` or ``0.0`` for Yes/No
+    ``score`` is the reward. ``verdict`` is ``1.0`` or ``0.0`` for labelled or Yes/No
     compliance checks and ``0.0`` when the task has no verdict; read it
     together with the task type.
     """

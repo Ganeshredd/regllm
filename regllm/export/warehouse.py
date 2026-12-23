@@ -25,6 +25,7 @@ from regllm.export.base import (
     prompt_messages,
     require_rows,
     split_file_names,
+    verdict_fields,
 )
 from regllm.export.chat import trl_grpo_row
 from regllm.export.grader_files import mlflow_scorer_source, trl_reward_source
@@ -135,6 +136,7 @@ def mlflow_row(record) -> dict:
             "citations": list(record.citations),
             "task": record.task,
             "regllm_id": record.id,
+            **verdict_fields(record),
         },
     }
 

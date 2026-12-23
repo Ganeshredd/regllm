@@ -24,6 +24,7 @@ from regllm.export.base import (
     prompt_messages,
     require_rows,
     split_file_names,
+    verdict_fields,
 )
 from regllm.export.grader_files import trl_reward_source
 from regllm.export.preference import openai_dpo_row, write_pair_files
@@ -36,9 +37,9 @@ Generate answers for the eval records, save them as
 """
 
 DPO_NOTE = (
-    "Preference rows come only from Yes/No compliance checks. `chosen` is the "
+    "Preference rows come from compliance checks with a deterministic alternative. `chosen` is the "
     "regllm reference; `rejected` is the same answer with the verdict reversed "
-    "(the reference of the record's twin question), so both cite and quote the "
+    "(for Yes/No, the record's twin question; for explicit labels, another allowed label), so both cite and quote the "
     "same provision and differ only in the verdict."
 )
 
@@ -129,6 +130,9 @@ def trl_grpo_row(record) -> dict:
         "citations": list(record.citations),
         "task": record.task,
         "regllm_id": record.id,
+        "labels": [],
+        "expected_label": "",
+        **verdict_fields(record),
     }
 
 
@@ -150,7 +154,7 @@ def write_trl_grpo(ctx: ExportContext) -> None:
 | `provenance.jsonl` | One line per row: file, line, citations, provenance hashes, source URLs |
 
 TRL passes the extra dataset columns to the reward function as keyword
-arguments; `regllm_reward` reads `reference`, `citations` and `task` and
+arguments; `regllm_reward` reads `reference`, `citations`, `task`, `labels` and `expected_label` and
 returns the regllm score (0 to 1) for each completion. The same reward
 function works in other trainers that call TRL-style reward functions
 (Gemma cookbook GRPO, Snowflake Cortex Training, Databricks AI Runtime jobs).

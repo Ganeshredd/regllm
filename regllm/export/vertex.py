@@ -21,6 +21,7 @@ from regllm.export.base import (
     require_rows,
     split_file_names,
     system_text,
+    verdict_fields,
 )
 from regllm.export.grader_files import vertex_cloud_run_source, vertex_evaluate_source
 from regllm.export.preference import write_pair_files
@@ -77,6 +78,11 @@ def rlft_row(record) -> dict:
         "task": record.task,
         "regllm_id": record.id,
     }
+    labels = verdict_fields(record)
+    if labels:
+        row["references"].update(
+            labels=json.dumps(labels["labels"]), expected_label=labels["expected_label"]
+        )
     return row
 
 
@@ -138,9 +144,9 @@ def write_preference(ctx: ExportContext) -> None:
 Files: {", ".join(f"`{n}`" for n in names)} — `{{"system_instruction", "contents"
 (ending in the user turn), "completions": [{{"score": 1, ...}}, {{"score": 0, ...}}]}}`.
 
-Pairs come only from Yes/No compliance checks: the preferred completion
+Pairs come from compliance checks with a deterministic alternative: the preferred completion
 (score 1) is the regllm reference, the other (score 0) is the same answer with
-the verdict reversed. {citation_note()}
+the verdict reversed (Yes/No) or replaced by a different allowed label. {citation_note()}
 
 ## Upload and train
 

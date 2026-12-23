@@ -54,3 +54,16 @@ def test_cookbook_reads_our_rubric_rows(records_dir, tmp_path):
     points = RubricDatapointListBuilderFromJsonl(jsonl_path=str(tmp_path / "rubric_train.jsonl"))()
     assert len(points) == len(load_split(records_dir, "train"))
     assert points[0].rubric_items[0].extract_score("<score>0.5</score>") == 0.5
+
+
+def test_rubric_uses_explicit_label_not_reference_prefix(records_dir):
+    from dataclasses import replace
+
+    record = next(r for r in load_split(records_dir, "train") if r.task == "compliance_check")
+    labelled = replace(
+        record,
+        metadata=dict(record.metadata, labels=["approve", "escalate"], expected_label="escalate"),
+    )
+    verdict = rubric_items(labelled)[0]["rubric_str"]
+    assert '"escalate"' in verdict
+    assert "exact first word" in verdict

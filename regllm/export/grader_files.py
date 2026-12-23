@@ -14,18 +14,22 @@ RUBRIC = (
     "that quotes the cited provision. Score from 0 to 1:\n"
     "- 0.4 if the answer reaches the same conclusion as the reference (for Yes/No "
     "questions, the same verdict);\n"
+    "For an explicit label set, use the expected label instead of Yes/No. Match the first "
+    "word case-insensitively, ignoring trailing punctuation, not prefixes.\n"
     "- 0.3 if it names every citation listed below;\n"
     "- 0.3 for how faithfully it states or quotes what the reference quotes, with no "
     "invented requirements.\n"
     "An answer that contradicts the provision scores at most 0.3."
 )
 RUBRIC_VERDICT_GATE = (
-    "\nException: if the reference answer to a compliance_check opens with Yes or No and the "
-    "answer does not open with the same verdict, the score is 0, whatever else it gets right."
+    "\nException: without explicit labels, if the reference answer to a compliance_check opens with Yes or No and the "
+    "answer does not open with the same verdict, the score is 0, whatever else it gets right. "
+    "For an explicit label set, the same zero-score rule applies to a wrong or missing expected label."
 )
 
 RUBRIC_INPUT = (
-    "Task type: {task}\nCitations: {citations}\n\nReference answer:\n{reference}\n\n"
+    "Task type: {task}\nCitations: {citations}\nAllowed labels: {labels}\n"
+    "Expected label: {expected_label}\n\nReference answer:\n{reference}\n\n"
     "Answer to grade:\n{answer}\n\n"
     'Reply with JSON only: {{"score": <number from 0 to 1>, "reason": "<one sentence>"}}'
 )
@@ -56,7 +60,10 @@ def openai_python_grader_source(verdict_gate: bool = False) -> str:
         """
 def grade(sample, item):
     answer = sample.get("output_text") or ""
-    result = score(item.get("task"), item.get("reference"), item.get("citations"), answer)
+    result = score(
+        item.get("task"), item.get("reference"), item.get("citations"), answer,
+        item.get("labels"), item.get("expected_label"),
+    )
     return float(result["score"])
 """,
         verdict_gate,
@@ -105,9 +112,13 @@ def regllm_reward(completions, **kwargs):
     references = kwargs["reference"]
     citations = kwargs["citations"]
     tasks = kwargs.get("task") or ["qa"] * len(completions)
+    labels = kwargs.get("labels") or [None] * len(completions)
+    expected = kwargs.get("expected_label") or [None] * len(completions)
     return [
-        float(score(task, ref, cits, _completion_text(c))["score"])
-        for c, ref, cits, task in zip(completions, references, citations, tasks)
+        float(score(task, ref, cits, _completion_text(c), labs, label)["score"])
+        for c, ref, cits, task, labs, label in zip(
+            completions, references, citations, tasks, labels, expected
+        )
     ]
 ''',
         verdict_gate,
@@ -163,6 +174,8 @@ def regllm_score(outputs, expectations):
         expectations.get("reference"),
         expectations.get("citations"),
         _output_text(outputs),
+        expectations.get("labels"),
+        expectations.get("expected_label"),
     )
     return float(result["score"])
 ''',
@@ -223,7 +236,10 @@ def _result(sample_id, aggregate, metrics):
 
 def regllm_rewards(sample):
     ref = _reference(sample)
-    result = score(ref.get("task"), ref.get("reference"), ref.get("citations"), _answer(sample))
+    result = score(
+        ref.get("task"), ref.get("reference"), ref.get("citations"), _answer(sample),
+        ref.get("labels"), ref.get("expected_label"),
+    )
     return result
 """
 
@@ -304,6 +320,8 @@ def judge(sample, client, model_id):
         citations=", ".join(ref.get("citations") or []),
         reference=ref.get("reference"),
         answer=_answer(sample),
+        labels=ref.get("labels") or [],
+        expected_label=ref.get("expected_label") or "",
     )
     reply = client.converse(
         modelId=model_id,
@@ -382,6 +400,8 @@ def evaluate(example, response):
         refs.get("reference"),
         _citations(refs.get("citations")),
         _response_text(response),
+        _citations(refs.get("labels")),
+        refs.get("expected_label"),
     )
     return float(result["score"])
 '''

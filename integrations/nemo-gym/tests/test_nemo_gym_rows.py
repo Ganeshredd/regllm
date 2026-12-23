@@ -131,3 +131,32 @@ def test_verifiers_agent_config_loads_regllm_env():
     agent = cfg["verifiers_agent"]["responses_api_agents"]["verifiers_agent"]
     assert agent["vf_env_id"] == "regllm-env"
     assert "records_path" in agent["vf_env_args"]
+
+
+def test_explicit_verdict_fields_in_installed_core(records_dir, tmp_path, script):
+    from dataclasses import replace
+
+    install = script("nemo-gym/install.py", "regllm_nemo_install_labels")
+    install.install(records_dir, tmp_path, commit="abc123")
+    record = next(r for r in load_split(records_dir, "train") if r.task == "compliance_check")
+    record = replace(
+        record,
+        reference="Escalate. " + record.citations[0],
+        metadata=dict(record.metadata, labels=["approve", "escalate"], expected_label="escalate"),
+    )
+    row = install.gym_row(record)
+    core = load_module((tmp_path / SERVER / "scoring_core.py").read_text())
+    assert row["labels"] == record.metadata["labels"]
+    assert row["expected_label"] == "escalate"
+    for answer in (record.reference, "approve.", "escalated."):
+        assert (
+            core.score(
+                row["task_type"],
+                row["reference"],
+                row["citations"],
+                answer,
+                row["labels"],
+                row["expected_label"],
+            )
+            == grade(record, answer).to_dict()
+        )

@@ -324,3 +324,123 @@ def test_verdict_gate_changes_the_rubric_of_model_judged_graders(records, tmp_pa
             export(records, target, out, ignore_limits=True, verdict_gate=gate)
             text = (out / file).read_text(encoding="utf-8")
             assert ("does not open with the same verdict, the score is 0" in text) == gate
+
+
+def test_new_label_rows_reach_every_exported_grader(records, tmp_path, gate, monkeypatch):
+    from dataclasses import replace
+
+    legacy = next(r for r in records if r.task == "compliance_check" and r.split == "eval")
+    explicit = replace(
+        legacy,
+        id="multilabel-example",
+        reference=f"Escalate. See {legacy.citations[0]}: evidence is incomplete.",
+        metadata=dict(
+            legacy.metadata,
+            labels=["approve", "approved", "escalate", "modify"],
+            expected_label="escalate",
+        ),
+    )
+    data = [legacy, explicit]
+    replies = {
+        legacy.id: [legacy.reference, reverse_verdict(legacy.reference), "Not sure."],
+        explicit.id: [
+            explicit.reference,
+            explicit.reference.replace("Escalate.", "ESCALATE:"),
+            explicit.reference.replace("Escalate.", "Escalated."),
+            explicit.reference.replace("Escalate.", "Approve."),
+            "",
+        ],
+    }
+
+    def rows(path):
+        return [json.loads(line) for line in path.read_text().splitlines()]
+
+    dirs = {}
+    for target in sorted(t.name for t in TARGETS.values() if t.has_grader):
+        out = tmp_path / target
+        export(data, target, out, ignore_limits=True, verdict_gate=gate)
+        dirs[target] = out
+
+    def check(record, score_fn):
+        for answer in replies[record.id]:
+            assert score_fn(answer) == grade(record, answer, verdict_gate=gate).score
+
+    core = load_module(scoring_core_source(gate))
+    for r in data:
+        for a in replies[r.id]:
+            assert (
+                core.score(
+                    r.task,
+                    r.reference,
+                    r.citations,
+                    a,
+                    r.metadata.get("labels"),
+                    r.metadata.get("expected_label"),
+                )
+                == grade(r, a, verdict_gate=gate).to_dict()
+            )
+
+    out = dirs["azure-foundry-rft"]
+    azure = load_module(json.loads((out / "grader.json").read_text())["source"])
+    for r, row in zip(data, rows(out / "validation.jsonl"), strict=True):
+        check(r, lambda a, row=row: azure.grade({"output_text": a}, row))
+
+    for target, filename, reward in (
+        ("trl-grpo", "eval.jsonl", "reward.py"),
+        ("snowflake", "cortex_training/grpo_validation.jsonl", "cortex_training/reward.py"),
+    ):
+        out = dirs[target]
+        mod = load_module((out / reward).read_text())
+        batch = rows(out / filename)
+        kwargs = {
+            key: [row[key] for row in batch]
+            for key in ("reference", "citations", "task", "labels", "expected_label")
+        }
+        for answers in zip(*(replies[r.id][:3] for r in data), strict=True):
+            assert mod.regllm_reward(list(answers), **kwargs) == [
+                grade(r, a, verdict_gate=gate).score for r, a in zip(data, answers, strict=True)
+            ]
+
+    out = dirs["mlflow"]
+    mod = load_module((out / "mlflow_scorer.py").read_text())
+    for r, row in zip(data, rows(out / "eval_mlflow.jsonl"), strict=True):
+        check(r, lambda a, row=row: mod.regllm_score(outputs=a, expectations=row["expectations"]))
+
+    out = dirs["vertex-gemini-rlft"]
+    vertex = load_module((out / "reward.py").read_text())
+    cloud = load_module((out / "cloud_run/main.py").read_text())
+    for r, row in zip(data, rows(out / "validation.jsonl"), strict=True):
+        assert all(isinstance(v, str) for v in row["references"].values())
+        check(r, lambda a, row=row: vertex.evaluate(row, {"parts": [{"text": a}]}))
+        check(r, lambda a, row=row: cloud.reward_for({"example": row, "response": a})["reward"])
+
+    out = dirs["bedrock-rft"]
+    bedrock = out / "lambda_grader"
+    score_mod = load_module((bedrock / "regllm_scoring.py").read_text(), "regllm_scoring")
+    monkeypatch.setitem(sys.modules, "regllm_scoring", score_mod)
+    rlvr = load_module((bedrock / "handler.py").read_text())
+    rlaif = load_module((bedrock / "rlaif_handler.py").read_text())
+    monkeypatch.setenv("JUDGE_MODEL_ID", "judge-model")
+    for r, row in zip(data, rows(out / "validation.jsonl"), strict=True):
+
+        def event(answer, row=row):
+            return [
+                {
+                    "id": row["id"],
+                    "messages": [*row["messages"], {"role": "assistant", "content": answer}],
+                    "metadata": {"reference_answer": row["reference_answer"]},
+                }
+            ]
+
+        check(r, lambda a: rlvr.lambda_handler(event(a))[0]["aggregate_reward_score"])
+        # A fake judge returning unparsable text must fall back to the deterministic score.
+        client = FakeBedrock("unparseable")
+        check(
+            r,
+            lambda a, client=client: rlaif.lambda_handler(event(a), client=client)[0][
+                "aggregate_reward_score"
+            ],
+        )
+        if r is explicit:
+            prompt = client.calls[-1]["messages"][0]["content"][0]["text"]
+            assert "Expected label: escalate" in prompt and "approve" in prompt

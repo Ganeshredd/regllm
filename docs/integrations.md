@@ -79,12 +79,14 @@ fine-tuning jobs:
   20,000 training records. Pass `--ignore-limits` to write them anyway, with a
   warning. Softer limits only produce warnings.
 - **Preference pairs** (`azure-foundry-dpo`, `bedrock-nova`, `vertex-gemini-preference`,
-  `trl-dpo`, `together`) come only from Yes/No compliance checks. The chosen
+  `trl-dpo`, `together`) come from compliance checks with a deterministic alternative. The chosen
   answer is the reference. The rejected answer is the same answer with the
   verdict reversed: `Yes. <cit> states: "…"` becomes
   `No. The statement reverses the requirement. <cit> states: "…"`, and the
   reverse. This is exactly the reference of the record's twin question, so the
-  two answers differ only in the verdict. Records without a verdict are skipped
+  two answers differ only in the verdict. For explicit labels, the rejected answer
+  replaces the expected opening label with the first different allowed label.
+  Records without a deterministic alternative are skipped
   and counted in a warning.
 
 ## Graders
@@ -95,15 +97,19 @@ cannot drift from it. The parity tests (`tests/test_export_graders.py`) run
 each generated grader against `regllm.graders.grade` on the example corpus.
 The score is in [0, 1]:
 
-- 0.4 for the verdict (Yes/No compliance checks only);
+- 0.4 for the verdict (compliance checks with Yes/No or explicit labels);
 - 0.3 for naming the citations;
 - 0.3 for grounding in the reference.
 
 Tasks without a verdict split the weight between citation and grounding.
+Explicit-label grading reads the optional `labels` and `expected_label` metadata
+(see [record schema](schema.md#explicit-compliance-verdicts)). Exporters carry
+these in the grader rows, using a JSON-encoded label list for Vertex's string-valued
+references map. Rows without explicit labels keep Yes/No grading.
 
 By default an answer with the wrong verdict can still score up to 0.6. To score
 it 0 instead, pass `--verdict-gate` to `regllm export` and to `regllm eval`. A
-compliance-check answer whose Yes/No verdict is wrong or missing then scores 0,
+compliance-check answer whose verdict is wrong or missing then scores 0,
 whatever its citation and grounding; other tasks score the same as before. The
 setting is the `VERDICT_GATE` constant in each generated grader. The
 model-judged graders get the same rule as an instruction in their rubric, so

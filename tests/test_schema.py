@@ -268,3 +268,40 @@ def test_records_file_with_a_utf8_bom_reads_back_equal(tmp_path, provision):
     bom.write_text(plain.read_text(encoding="utf-8"), encoding="utf-8-sig")
     assert bom.read_bytes().startswith(b"\xef\xbb\xbf")
     assert read_records(bom) == [record]
+
+
+@pytest.mark.parametrize(
+    "metadata",
+    [
+        {"labels": []},
+        {"labels": "approve", "expected_label": "approve"},
+        {"labels": ["approve", "approve"], "expected_label": "approve"},
+        {"labels": ["Approve"], "expected_label": "Approve"},
+        {"labels": [1], "expected_label": 1},
+        {"labels": [[]], "expected_label": "approve"},
+        {"labels": [" "], "expected_label": " "},
+        {"labels": ["two words"], "expected_label": "two words"},
+        {"labels": ["approve"], "expected_label": "reject"},
+        {"labels": ["approve"]},
+        {"expected_label": "approve"},
+        {"labels": ["approve"], "expected_label": []},
+    ],
+)
+def test_explicit_verdict_metadata_validation(provision, metadata):
+    with pytest.raises(SchemaError, match="metadata.(labels|expected_label)"):
+        make_record(provision, task="compliance_check", metadata=metadata).validate()
+
+
+def test_explicit_labels_survive_record_round_trip(tmp_path, provision):
+    record = make_record(
+        provision,
+        task="compliance_check",
+        metadata={
+            "labels": ["approve", "reject", "escalate", "modify"],
+            "expected_label": "escalate",
+        },
+    )
+    path = tmp_path / "labels.jsonl"
+    write_jsonl(path, [record])
+    assert read_records(path) == [record]
+    assert record.schema_version == 1

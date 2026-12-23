@@ -240,6 +240,26 @@ class Record:
             raise SchemaError(f"{where}: must cite at least one provision")
         if not isinstance(self.metadata, dict):
             raise SchemaError(f"{where}: metadata must be a JSON object")
+        if "labels" in self.metadata or "expected_label" in self.metadata:
+            labels = self.metadata.get("labels")
+            if (
+                not isinstance(labels, list)
+                or not labels
+                or not all(
+                    isinstance(label, str) and label.islower() and re.fullmatch(r"\w+", label)
+                    for label in labels
+                )
+                or len(set(labels)) != len(labels)
+            ):
+                raise SchemaError(
+                    f"{where}: metadata.labels must be a non-empty list of "
+                    "distinct lower-case words"
+                )
+            expected = self.metadata.get("expected_label")
+            if not isinstance(expected, str) or expected not in labels:
+                raise SchemaError(
+                    f"{where}: metadata.expected_label must be one of metadata.labels"
+                )
         missing = [c for c in self.citations if c not in self.provenance]
         if missing:
             raise SchemaError(f"{where}: no provenance hash for citation(s) {missing}")

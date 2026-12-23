@@ -379,3 +379,28 @@ def test_reverse_verdict_drops_the_old_punctuation(reference, rest):
 
 def test_export_has_no_heavy_imports():
     assert "pyarrow" not in sys.modules and "mlflow" not in sys.modules
+
+
+def test_explicit_label_preference_pair(records):
+    from dataclasses import replace
+
+    from regllm.graders import verdict_score
+
+    r = next(r for r in records if r.task == "compliance_check")
+    multi = replace(
+        r,
+        reference="**ESCALATE:** " + r.citations[0],
+        metadata=dict(
+            r.metadata, labels=["approve", "escalate", "modify"], expected_label="escalate"
+        ),
+    )
+    pairs, skipped = preference_pairs([multi])
+    assert skipped == 0
+    (pair,) = pairs
+    assert pair.chosen == multi.reference and pair.rejected == "**approve:** " + r.citations[0]
+    assert verdict_score(multi, pair.chosen) == 1
+    assert verdict_score(multi, pair.rejected) == 0
+    assert preference_pairs([replace(multi, reference="No label first.")]) == ([], 1)
+    assert preference_pairs(
+        [replace(multi, metadata={"labels": ["escalate"], "expected_label": "escalate"})]
+    ) == ([], 1)

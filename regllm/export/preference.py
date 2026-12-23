@@ -15,7 +15,8 @@ Yes/No verdict:
 Both answers cite the same provision and quote the same text, so the only
 difference the model can learn from is the verdict. Records of other tasks
 have no deterministic wrong answer and are skipped (the export reports how
-many).
+many). Explicit-label checks replace the first label in the reference with
+the first different allowed label, when one exists.
 """
 
 from __future__ import annotations
@@ -53,12 +54,25 @@ def reverse_verdict(reference: str) -> str | None:
     return None
 
 
+def _wrong_label(record: Record) -> str | None:
+    labels = record.metadata["labels"]
+    expected = record.metadata["expected_label"]
+    match = re.match(r"^\W*(\w+)", record.reference)
+    alternative = next((label for label in labels if label != expected), None)
+    if not match or match.group(1).lower() != expected or alternative is None:
+        return None
+    start, end = match.span(1)
+    return record.reference[:start] + alternative + record.reference[end:]
+
+
 def preference_pairs(records: list[Record]) -> tuple[list[PreferencePair], int]:
     """Pairs for every compliance check with a verdict, and the number skipped."""
     pairs = []
     skipped = 0
     for r in records:
-        rejected = reverse_verdict(r.reference) if r.task == "compliance_check" else None
+        rejected = None
+        if r.task == "compliance_check":
+            rejected = _wrong_label(r) if r.metadata.get("labels") else reverse_verdict(r.reference)
         if rejected is None:
             skipped += 1
             continue
@@ -96,11 +110,13 @@ def write_pair_files(
     if required:
         require_rows(ctx, target, len(names))
     elif not names:
-        ctx.warn(f"{target}: no Yes/No compliance checks, so no preference files written")
+        ctx.warn(
+            f"{target}: no compliance checks with a deterministic rejected answer, so no preference files written"
+        )
         return names
     if total_skipped:
         ctx.warn(
-            f"{target}: {total_skipped} records without a Yes/No verdict have no "
+            f"{target}: {total_skipped} records without a reversible verdict have no "
             "deterministic rejected answer and were skipped"
         )
     return names

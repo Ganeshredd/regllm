@@ -36,6 +36,7 @@ from pathlib import Path
 from typing import Any
 
 from regllm.environments import load_split
+from regllm.export.base import verdict_fields
 from regllm.export.scoring_source import scoring_core_source
 from regllm.schema import Record
 
@@ -66,6 +67,7 @@ def gym_row(record: Record, agent_name: str = AGENT_NAME) -> dict[str, Any]:
         "reference": record.reference,
         "citations": list(record.citations),
         "citation_hashes": dict(record.provenance),
+        **verdict_fields(record),
     }
 
 

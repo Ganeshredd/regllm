@@ -7,6 +7,8 @@ All notable changes to this project are recorded here.
 ### Fixed
 
 - Records must give `schema_version` as the integer 1: `true`, `1.0` and `"1"` are rejected, and the error shows the value as written (#107).
+- regllm build, export and fetch report an output path that is a file in one line instead of a traceback, before any work is done; other file errors, such as a missing permission, are one line too (#105).
+- Sentence splitting no longer treats the end of words such as "parts." and "charts." as the abbreviation "arts.", so the next sentence is split off correctly (#102).
 - examples/try/README.md gives the right number of eval records, and a test keeps it in step (#26).
 - regllm export warns when the output folder still holds files from an earlier export, so a stale eval file is not uploaded by mistake (#18).
 - Missing-field errors for provision files and records list the field names instead of a Python message (#22).

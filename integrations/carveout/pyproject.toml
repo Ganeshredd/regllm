@@ -1,0 +1,20 @@
+[project]
+name = "regllm-carveout"
+version = "0.1.0"
+description = "Build eval-only regllm records from Carveout golden scenarios."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+dependencies = [
+    "regllm @ git+https://github.com/esploro-group/regllm",
+    "carveout @ git+https://github.com/esploro-group/carveout@c37e44e3e8c5880a469302032aeafc4518bf3ad0",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+regllm = { path = "../..", editable = true }
+
+[dependency-groups]
+dev = ["pytest>=8.0", "ruff>=0.6"]

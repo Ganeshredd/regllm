@@ -22,6 +22,11 @@ except ModuleNotFoundError as exc:
         raise
     raise unittest.SkipTest("optional Carveout dependency is not installed") from exc
 
+# Pytest can add integrations/ to sys.path, making the local carveout/
+# directory importable as an empty namespace when the real package is absent.
+if carveout.__spec__.origin is None:
+    raise unittest.SkipTest("optional Carveout dependency is not installed")
+
 from scenarios_to_records import convert, main, record_for  # noqa: E402
 
 

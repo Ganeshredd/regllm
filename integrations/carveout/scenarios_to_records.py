@@ -99,9 +99,7 @@ def record_for(pack: carveout.Pack, scenario_name: str, decision: carveout.Decis
         if verdict == "compliant"
         else "Violated draft rules:"
     )
-    reference = "\n".join(
-        [BINARY_VERDICTS[verdict], context, *titles, "Cited text:", *evidence]
-    )
+    reference = "\n".join([BINARY_VERDICTS[verdict], context, *titles, "Cited text:", *evidence])
     record = Record(
         id=make_record_id("compliance_check", citations, user + "\n" + reference),
         task="compliance_check",
